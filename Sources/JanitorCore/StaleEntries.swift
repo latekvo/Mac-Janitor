@@ -53,7 +53,8 @@ enum StaleJanitor {
 
     static func folders(_ cfg: Config, cargoTargets: [String]) -> [(path: String, rule: Rule)] {
         let configured = cfg.cacheCapsGB.map { ($0.key, Rule.cap($0.value)) } + cfg.expiringFolders.map { ($0.key, Rule.idle($0.value)) }
-        return cargoTargets.flatMap(incrementalFolders).map { ($0, .idle(cfg.incrementalIdleDays)) }
+        // Cargo tags `target/<triple>` as well, so a folder can be reached twice.
+        return Set(cargoTargets.flatMap(incrementalFolders)).sorted().map { ($0, .idle(cfg.incrementalIdleDays)) }
             + configured.sorted { $0.0 < $1.0 }.flatMap { pattern, rule in expand(pattern).map { ($0, rule) } }
     }
 
@@ -81,8 +82,13 @@ enum StaleJanitor {
 
     /// The entries of `folder` that go now; anything kept or in use stays.
     static func removable(_ folder: String, _ rule: Rule, _ cfg: Config, guards: Guards, now: Date) -> (stale: [Entry], total: Int) {
+        // A build reads the checkouts of its dependencies file by file, and reading leaves no trace.
+        if folder.contains("/.cargo/"), guards.isRunning("cargo") { return ([], 0) }
         let all = entries(folder)
-        return (stale(all, rule, now: now).filter { !cfg.isKept($0.path) && guards.veto($0.path) == nil }, all.count)
+        let commands = guards.commands.filter { $0.contains(folder + "/") }
+        return (stale(all, rule, now: now).filter { e in
+            !cfg.isKept(e.path) && guards.veto(e.path) == nil && !commands.contains { $0.contains(e.path + "/") }
+        }, all.count)
     }
 
     static func plan(_ cfg: Config, guards: Guards, now: Date, folders: [(path: String, rule: Rule)],

@@ -19,7 +19,7 @@ the settings.
 | The same in a worktree, or any folder its tool tagged as a cache (`CACHEDIR.TAG`), whatever its name | unchanged for 3 days in a worktree, 14 elsewhere |
 | rustc's incremental caches in a Cargo `target`, also of a project being worked on | the crate was not recompiled for 2 days |
 | The oldest entries of caches their tools let grow: uv's packages, Gradle's build cache, Cargo's git checkouts | the cache is over 10, 5 and 2 GB (per repo) |
-| Colima and Lima disks left behind by a deleted machine; Tart machines and images | unused for 5 days |
+| Colima disks left behind by a deleted machine; Tart machines and images | unused for 2 days; for 7 days |
 | Entries of the folders in `expiringFolders` (none by default), e.g. test recordings | untouched for as many days as set there |
 | Cache entries: each entry in `~/Library/Caches`, Xcode DerivedData and DeviceSupport, CoreSimulator caches, the pnpm store, Gradle caches, `~/.cache`, `~/.npm/_npx`, pub, bun and yarn caches, the `/var/folders` cache folder | nothing in it written or read for 30 days; `com.apple.*` entries are left to macOS |
 | Items in the Trash | trashed over 7 days ago |

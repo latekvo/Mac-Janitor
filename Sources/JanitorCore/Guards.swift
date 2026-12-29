@@ -6,10 +6,13 @@ public struct Guards {
     /// Sorted, so `veto` finds a path and what lies under it by binary search.
     var openPaths: [String]
     var launchAgentStrings: [(plist: String, value: String)]
+    /// Command lines of this user's processes: a script's file is not kept open.
+    var commands: [String]
 
-    init(openPaths: [String], launchAgentStrings: [(plist: String, value: String)]) {
+    init(openPaths: [String], launchAgentStrings: [(plist: String, value: String)], commands: [String] = []) {
         self.openPaths = Set(openPaths).sorted()
         self.launchAgentStrings = launchAgentStrings
+        self.commands = commands
     }
 
     /// Without -b, lsof stats every mount point and file, waiting up to 15 s on each, so
@@ -35,7 +38,14 @@ public struct Guards {
             else { continue }
             for s in strings(in: plist) { agentStrings.append((name, s)) }
         }
-        return Guards(openPaths: open, launchAgentStrings: agentStrings)
+        let ps = Shell.run(["ps", "-xww", "-o", "command="], timeout: 30)
+        guard ps.status == 0 else { throw JanitorError("ps failed, so nothing in use can be told apart: \(ps.stderr)") }
+        return Guards(openPaths: open, launchAgentStrings: agentStrings,
+                      commands: ps.stdout.split(separator: "\n").map(String.init))
+    }
+
+    func isRunning(_ tool: String) -> Bool {
+        commands.contains { $0.split(separator: " ").first?.split(separator: "/").last.map(String.init) == tool }
     }
 
     static func strings(in value: Any) -> [String] {

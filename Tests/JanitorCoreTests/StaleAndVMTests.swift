@@ -97,6 +97,20 @@ final class StaleAndVMTests: XCTestCase {
         XCTAssertEqual(skips.map(\.kept), [true])
     }
 
+    func testCachesInUseStay() throws {
+        for name in ["old", "served"] { try make("cache/uv/\(name)/bin/python", bytes: 4_000_000) }
+        try make(".cargo/git/checkouts/rune/aaa/lib.rs", bytes: 4_000_000)
+        for dir in ["cache/uv/old", "cache/uv/served", ".cargo/git/checkouts/rune/aaa"] { backdate(root + "/" + dir, days: 9) }
+        func gone(_ folder: String, _ commands: [String]) -> [String] {
+            StaleJanitor.removable(root + "/" + folder, .cap(0.001), Config(),
+                                   guards: Guards(openPaths: [], launchAgentStrings: [], commands: commands), now: Date())
+                .stale.map { ($0.path as NSString).lastPathComponent }
+        }
+        XCTAssertEqual(gone("cache/uv", ["\(root)/cache/uv/served/bin/python server.py"]), ["old"])
+        XCTAssertEqual(gone(".cargo/git/checkouts/rune", ["/Users/x/.rustup/toolchains/stable/bin/cargo build"]), [])
+        XCTAssertEqual(gone(".cargo/git/checkouts/rune", ["vim cargo"]), ["aaa"])
+    }
+
     func testStarNamesEveryFolderInside() throws {
         try make("git/checkouts/rune/aaa/lib.rs")
         try make("git/checkouts/zed/bbb/lib.rs")
@@ -145,11 +159,12 @@ final class StaleAndVMTests: XCTestCase {
         for name in ["colima", "colima-gone", "colima-recent", "colima-busy"] {
             try make("colima/_lima/_disks/\(name)/datadisk", days: name == "colima-recent" ? 1 : 9)
             try make("colima/_store/\(name).json", "{}")
+            backdate(root + "/colima/_lima/_disks/\(name)", days: name == "colima-recent" ? 1 : 9)
         }
         try make("colima/_lima/colima/lima.yaml")
         try make("colima/_lima/_disks/colima-busy/in_use_by")
         var cfg = Config()
-        cfg.limaHomes = [root + "/colima/_lima"]
+        cfg.colimaHome = root + "/colima"
         cfg.tartHome = root + "/tart"
         var skips: [Skip] = []
         let plan = VMJanitor.plan(cfg, guards: none, now: Date(), skips: &skips)
@@ -169,11 +184,18 @@ final class StaleAndVMTests: XCTestCase {
         let running = try make("tart/vms/running/disk.img", days: 9)
         try make("\(repo)/sha256:old/disk.img", days: 9)
         try make("\(repo)/sha256:new/disk.img", days: 1)
+        // Cloned yesterday, which leaves the image's disk as it was.
+        try make("\(repo)/sha256:cloned/disk.img", days: 9)
+        for (dir, days) in [("tart/vms/idle", 9.0), ("tart/vms/running", 9), ("\(repo)/sha256:old", 9), ("\(repo)/sha256:cloned", 1)] {
+            let t = time_t(Date().addingTimeInterval(-days * 86400).timeIntervalSince1970)
+            var times = [timeval(tv_sec: t, tv_usec: 0), timeval(tv_sec: t, tv_usec: 0)]
+            lutimes(root + "/" + dir, &times)
+        }
         for (t, d) in [("v1", "sha256:old"), ("latest", "sha256:new")] {
             try FileManager.default.createSymbolicLink(atPath: "\(root)/\(repo)/\(t)", withDestinationPath: "\(root)/\(repo)/\(d)")
         }
         var cfg = Config()
-        cfg.limaHomes = []
+        cfg.colimaHome = root + "/colima"
         cfg.tartHome = root + "/tart"
         var skips: [Skip] = []
         let plan = VMJanitor.plan(cfg, guards: Guards(openPaths: [running], launchAgentStrings: []), now: Date(), skips: &skips)
@@ -181,6 +203,6 @@ final class StaleAndVMTests: XCTestCase {
         XCTAssertEqual(skips.map(\.target), [root + "/tart/vms/running"])
         plan.forEach { XCTAssertEqual(VMJanitor.execute($0).status, .removed) }
         XCTAssertEqual(left("tart/vms"), ["used", "running"])
-        XCTAssertEqual(left(repo), ["sha256:new", "latest"])
+        XCTAssertEqual(left(repo), ["sha256:new", "sha256:cloned", "latest"])
     }
 }

@@ -1,18 +1,23 @@
 import Foundation
 
-/// Disks of virtual machines: Colima and Lima disks whose machine was deleted, and Tart
-/// machines and images nobody ran for `vmUnusedDays`.
+/// Disks of virtual machines: Colima disks whose machine was deleted, and Tart machines
+/// and images nobody ran for `vmUnusedDays`.
 enum VMJanitor {
     private static func dirs(_ path: String) -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted()
             .map { path + "/" + $0 }.filter(FS.isDirectory)
     }
 
+    /// How long the disk of a deleted machine stays, in case the machine comes back.
+    static let orphanDays = 2.0
+
     /// `colima delete` leaves the disk of the machine it deletes in `_disks`, under the
-    /// machine's name, unless told `--data`.
-    static func orphanDisks(limaHome: String) -> [String] {
-        dirs(limaHome + "/_disks").filter { disk in
-            !FS.exists(limaHome + "/" + (disk as NSString).lastPathComponent) && !FS.exists(disk + "/in_use_by")
+    /// machine's name, unless told `--data`. Not so in Lima, where any machine can use a
+    /// disk of any name.
+    static func orphanDisks(colimaHome: String) -> [String] {
+        let lima = colimaHome + "/_lima"
+        return dirs(lima + "/_disks").filter { disk in
+            !FS.exists(lima + "/" + (disk as NSString).lastPathComponent) && !FS.exists(disk + "/in_use_by")
         }
     }
 
@@ -27,17 +32,18 @@ enum VMJanitor {
         return dirs(home + "/vms") + images.sorted()
     }
 
-    /// When the machine last ran, by its disk: listing machines reads their other files.
+    /// By its disk, and by the access time Tart sets on the folder of a machine or image it uses.
     static func lastRun(_ dir: String) -> Date? {
-        ["datadisk", "disk.img"].compactMap { FS.lastUsed(dir + "/" + $0) }.max()
+        guard let disk = ["datadisk", "disk.img"].compactMap({ FS.lastUsed(dir + "/" + $0) }).max(),
+              let st = FS.lstatInfo(dir) else { return nil }
+        return max(disk, Date(timeIntervalSince1970: TimeInterval(st.st_atimespec.tv_sec)))
     }
 
     static func plan(_ cfg: Config, guards: Guards, now: Date, skips: inout [Skip]) -> [Action] {
-        let cutoff = now.addingTimeInterval(-cfg.vmUnusedDays * 86400)
-        let found = cfg.limaHomes.map(FS.canonical).flatMap(orphanDisks).map { ($0, "its machine was deleted; ") }
-            + tartMachines(FS.canonical(cfg.tartHome)).map { ($0, "") }
-        return found.compactMap { dir, why -> Action? in
-            guard let last = lastRun(dir), last <= cutoff else { return nil }
+        let found = orphanDisks(colimaHome: FS.canonical(cfg.colimaHome)).map { ($0, "its machine was deleted; ", orphanDays) }
+            + tartMachines(FS.canonical(cfg.tartHome)).map { ($0, "", cfg.vmUnusedDays) }
+        return found.compactMap { dir, why, idle -> Action? in
+            guard let last = lastRun(dir), last <= now.addingTimeInterval(-idle * 86400) else { return nil }
             return planPath(.vm, dir, reason: "\(why)unused for \(days(last, now)) days", cfg: cfg, guards: guards, skips: &skips)
         }
     }

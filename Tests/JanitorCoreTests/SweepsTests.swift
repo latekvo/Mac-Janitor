@@ -218,7 +218,7 @@ final class SweepsTests: XCTestCase {
         cfg.trashDir = root + "/Trash"
         cfg.cacheRoots = []
         cfg.cacheCapsGB = [:]
-        cfg.limaHomes = []
+        cfg.colimaHome = root + "/colima"
         cfg.tartHome = root + "/tart"
         cfg.androidSDK = root + "/sdk"
         cfg.avdHome = root + "/avd"

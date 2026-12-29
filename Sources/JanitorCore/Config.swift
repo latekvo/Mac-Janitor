@@ -29,8 +29,8 @@ public struct Config: Codable, Equatable, Sendable {
     public var worktreeBuildIdleDays = 3.0
     /// rustc's incremental caches, also in projects being worked on.
     public var incrementalIdleDays = 2.0
-    /// A Tart machine or image nobody ran, or a Colima disk without its machine.
-    public var vmUnusedDays = 5.0
+    /// A Tart machine or image nobody ran.
+    public var vmUnusedDays = 7.0
     /// Caches their tools let grow, by folder, each held under this many GB. A key may
     /// start with `~` and end in `/*` for every folder in there.
     public var cacheCapsGB: [String: Double] = [
@@ -48,7 +48,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var scratchpadRoot = "/private/tmp/claude-\(getuid())"
     public var avdHome = Paths.home.appendingPathComponent(".android/avd").path
     public var androidSDK = Paths.home.appendingPathComponent("Library/Android/sdk").path
-    public var limaHomes = [".colima/_lima", ".lima"].map { Paths.home.appendingPathComponent($0).path }
+    public var colimaHome = Paths.home.appendingPathComponent(".colima").path
     public var tartHome = Paths.home.appendingPathComponent(".tart").path
     public var trashDir = Paths.home.appendingPathComponent(".Trash").path
     /// Each entry directly inside one of these is a cache entry.
