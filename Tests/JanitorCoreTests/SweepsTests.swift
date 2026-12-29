@@ -217,6 +217,9 @@ final class SweepsTests: XCTestCase {
         cfg.scratchpadRoot = root + "/scratch"
         cfg.trashDir = root + "/Trash"
         cfg.cacheRoots = []
+        cfg.cacheCapsGB = [:]
+        cfg.limaHomes = []
+        cfg.tartHome = root + "/tart"
         cfg.androidSDK = root + "/sdk"
         cfg.avdHome = root + "/avd"
         cfg.disabled = [.dockerImage]

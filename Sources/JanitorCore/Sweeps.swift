@@ -94,7 +94,7 @@ enum CacheJanitor {
 
 /// One walk of the search root, finding build output in git checkouts and large files.
 struct HomeScan {
-    /// Build or install output, and the project it belongs to.
+    /// Build or install output, and the project it belongs to: itself, outside a checkout.
     var artifacts: [(path: String, project: String)] = []
     var largeFiles: [String] = []
 
@@ -123,6 +123,16 @@ struct HomeScan {
         }
     }
 
+    /// Tagged by the tool that made it as a cache to delete at will (bford.info/cachedir),
+    /// as Cargo does with a target folder of any name. uv tags virtual environments too,
+    /// which nothing makes again by itself.
+    static func isTaggedCache(_ dir: String) -> Bool {
+        guard let tag = FileHandle(forReadingAtPath: dir + "/CACHEDIR.TAG") else { return false }
+        defer { try? tag.close() }
+        let signature = Data("Signature: 8a477f597d28d172789f06886806bc55".utf8)
+        return (try? tag.read(upToCount: signature.count)) == signature && !FS.exists(dir + "/pyvenv.cfg")
+    }
+
     /// What a walk finds at one entry: build output of the checkout `project`, a large
     /// file, or a folder to walk into. Hidden folders and packages hold installed tools,
     /// editor extensions and apps, whose `node_modules` no build regenerates.
@@ -135,6 +145,7 @@ struct HomeScan {
         case S_IFDIR:
             if project != nil && isArtifact(name, in: (path as NSString).deletingLastPathComponent) { return .artifact }
             if name.hasPrefix(".") || name == "node_modules" { return .nothing }
+            if isTaggedCache(path) { return .artifact }
             let package = !ext.isEmpty && ((try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isPackageKey]))?.isPackage ?? false)
             return package ? .nothing : .folder
         case S_IFREG:
@@ -157,7 +168,7 @@ struct HomeScan {
                 let path = dir + "/" + name
                 guard !skip.contains(path), let st = FS.lstatInfo(path) else { continue }
                 switch classify(path, st, project: project, largeFileBytes: largeFileBytes) {
-                case .artifact: result.artifacts.append((path, project!))
+                case .artifact: result.artifacts.append((path, project ?? path))
                 case .largeFile: result.largeFiles.append(path)
                 case .folder: stack.append((path, project))
                 case .nothing: break
@@ -183,7 +194,7 @@ struct HomeScan {
             else { continue }
             let project = dirs.first { FS.exists($0 + "/.git") }
             switch classify(path, st, project: project, largeFileBytes: largeFileBytes) {
-            case .artifact: result.artifacts.append((path, project!))
+            case .artifact: result.artifacts.append((path, project ?? path))
             case .largeFile: result.largeFiles.append(path)
             default: break
             }
@@ -215,15 +226,21 @@ enum BuildJanitor {
         return newest
     }
 
-    /// Output goes once neither it nor its project changed for `buildIdleDays`.
+    static func isWorktree(_ project: String) -> Bool {
+        project.contains("-worktrees/") || WorktreeJanitor.gitdir(of: project)?.contains("/worktrees/") == true
+    }
+
+    /// Output goes once neither it nor its project changed for `buildIdleDays`, or
+    /// `worktreeBuildIdleDays` in a worktree.
     /// `owner` names what else decides about a path (another rule), or nil.
     static func plan(_ cfg: Config, guards: Guards, now: Date, scan: HomeScan,
                      owner: (_ path: String) -> String?, skips: inout [Skip]) -> [Action] {
-        let cutoff = now.addingTimeInterval(-cfg.buildIdleDays * 86400)
         var projectNewest: [String: Date] = [:]
         var actions: [Action] = []
         for (path, project) in scan.artifacts.sorted(by: { $0.path < $1.path }) {
             guard owner(path) == nil else { continue }
+            let idle = isWorktree(project) ? cfg.worktreeBuildIdleDays : cfg.buildIdleDays
+            let cutoff = now.addingTimeInterval(-idle * 86400)
             let source = projectNewest[project] ?? newestSource(project, newerThan: cutoff)
             projectNewest[project] = source
             guard source <= cutoff, let output = FS.newestMTime(path, newerThan: cutoff), output <= cutoff else { continue }

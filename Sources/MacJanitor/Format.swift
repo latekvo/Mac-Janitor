@@ -68,6 +68,11 @@ enum Format {
             return "\(project) · \(parts[parts.count - 1].prefix(8))"
         case .build, .cache:
             return parts.suffix(category == .build ? 3 : 2).joined(separator: "/")
+        case .stale:
+            // ".../<project>/target/<profile>/incremental"
+            return parts.suffix(4).joined(separator: "/")
+        case .vm where parts.last?.hasPrefix("sha256:") == true:
+            return parts.dropLast().last ?? target
         case .avd where target.hasPrefix("/"):
             // ".../system-images/<api>/<tag>/<abi>"
             return parts.suffix(3).dropLast().joined(separator: " ")
@@ -93,6 +98,8 @@ extension JanitorCore.Category {
         case .scratchpad: return "Scratchpads"
         case .build: return "Build output"
         case .cache: return "Caches"
+        case .stale: return "Old entries"
+        case .vm: return "Virtual machines"
         case .trash: return "Trash"
         case .largeFile: return "Stale large files"
         }
@@ -107,6 +114,8 @@ extension JanitorCore.Category {
         case .scratchpad: return "note.text"
         case .build: return "hammer"
         case .cache: return "archivebox"
+        case .stale: return "clock.arrow.circlepath"
+        case .vm: return "desktopcomputer"
         case .trash: return "trash"
         case .largeFile: return "zzz"
         }

@@ -99,19 +99,24 @@ public enum FS {
 
     /// Allocated bytes under `root`, counting each hard-linked inode once.
     /// Stops at mount points: another volume's bytes are not freed with `root`.
-    public static func allocatedSize(_ root: String) -> Int64 {
-        guard let rootSt = lstatInfo(root) else { return 0 }
+    public static func allocatedSize(_ root: String) -> Int64 { usage(root)?.bytes ?? 0 }
+
+    /// `allocatedSize` and `newestMTime` in one walk.
+    static func usage(_ root: String) -> (bytes: Int64, newest: Date)? {
+        guard let rootSt = lstatInfo(root) else { return nil }
         var total = Int64(rootSt.st_blocks) * 512
-        if rootSt.st_mode & S_IFMT != S_IFDIR { return total }
+        var newest = mtime(rootSt)
+        if rootSt.st_mode & S_IFMT != S_IFDIR { return (total, newest) }
         var seen = Set<UInt64>()
         walk(root, skipping: mountPoints()) { _, _, st, _ in
+            newest = max(newest, mtime(st))
             if st.st_nlink > 1 && st.st_mode & S_IFMT != S_IFDIR {
                 if !seen.insert(st.st_ino).inserted { return true }
             }
             total += Int64(st.st_blocks) * 512
             return true
         }
-        return total
+        return (total, newest)
     }
 
     /// Resolves `.` and `..` without touching the disk. Unlike

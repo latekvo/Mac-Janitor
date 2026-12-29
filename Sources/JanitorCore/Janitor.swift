@@ -51,7 +51,8 @@ public enum Janitor {
 
         let wt = WorktreeJanitor(cfg: cfg, guards: guards, only: only)
         Safety.protectedPaths = (wt.repos + wt.repos.map(WorktreeJanitor.root)
-            + [cfg.avdHome, cfg.scratchpadRoot, cfg.trashDir, cfg.androidSDK + "/system-images"] + cfg.cacheRoots)
+            + [cfg.avdHome, cfg.scratchpadRoot, cfg.trashDir, cfg.androidSDK + "/system-images"] + cfg.cacheRoots
+            + (Array(cfg.cacheCapsGB.keys) + Array(cfg.expiringFolders.keys)).flatMap(StaleJanitor.expand))
             .map(FS.canonical)
         let worktrees = wt.plan()
         skips += wt.skips
@@ -69,7 +70,7 @@ public enum Janitor {
         let unscanned = Set([searchRoot + "/Library", FS.canonical(cfg.trashDir)] + cfg.cacheRoots.map(FS.canonical)
                             + Privacy.unwalked())
         let largeFileBytes = cfg.enabled(.largeFile) ? Int64(cfg.largeFileMinGB * 1e9) : nil
-        let scan = !cfg.enabled(.build) && !cfg.enabled(.largeFile) ? HomeScan()
+        let scan = ![.build, .stale, .largeFile].contains(where: cfg.enabled) ? HomeScan()
             : only.map { ids in
                 HomeScan.named(ids.compactMap { id in id.firstIndex(of: ":").map { String(id[id.index(after: $0)...]) } },
                                root: searchRoot, skipping: unscanned, largeFileBytes: largeFileBytes)
@@ -84,6 +85,15 @@ public enum Janitor {
             if (path as NSString).lastPathComponent == "node_modules", under(path, nodeModulesOwners) { return "node_modules" }
             return nil
         }, skips: &skips) : []
+        // Folders inside what goes whole this run need no thinning first.
+        let going = worktreeTargets + builds.map(\.target)
+        let cargoTargets = only.map { ids in
+            ids.compactMap { $0.hasPrefix("stale:") ? StaleJanitor.cargoTarget(of: String($0.dropFirst(6))) : nil }
+        } ?? scan.artifacts.map(\.path).filter { StaleJanitor.isCargoTarget($0) && !under($0, going) }
+        let staleFolders = cfg.enabled(.stale) ? StaleJanitor.folders(cfg, cargoTargets: Set(cargoTargets).sorted())
+            .filter { only?.contains("stale:" + $0.path) ?? true } : []
+        let stale = StaleJanitor.plan(cfg, guards: guards, now: started, folders: staleFolders, skips: &skips)
+        let vms = cfg.enabled(.vm) ? VMJanitor.plan(cfg, guards: guards, now: started, skips: &skips) : []
         let caches = cfg.enabled(.cache) ? CacheJanitor.plan(cfg, guards: guards, now: started, skips: &skips) : []
         let trash = cfg.enabled(.trash) ? TrashJanitor.plan(cfg, guards: guards, now: started, skips: &skips, issues: &issues) : []
         let large = cfg.enabled(.largeFile) ? LargeFileJanitor.plan(cfg, guards: guards, now: started, scan: scan, skips: &skips) : []
@@ -119,6 +129,11 @@ public enum Janitor {
         }
         for a in images where wanted(a) { record(dryRun ? a : DockerJanitor.execute(a)) }
         for a in builds + caches + trash where wanted(a) && stillFree(a, a.target) { record(dryRun ? a : removePath(a)) }
+        for a in stale where wanted(a) {
+            let rule = staleFolders.first { $0.path == a.target }!.rule
+            record(dryRun ? a : StaleJanitor.execute(a, rule, cfg, guards: fresh, now: started))
+        }
+        for a in vms where wanted(a) && stillFree(a, a.target) { record(dryRun ? a : VMJanitor.execute(a)) }
         for a in large where wanted(a) && stillFree(a, a.target) { record(dryRun ? a : LargeFileJanitor.execute(a)) }
         if !dryRun && only == nil { pruneSalvage(cfg, now: started, log: log) }
         for s in skips { log("skip \(s.category.rawValue) \(s.target): \(s.reason)") }
