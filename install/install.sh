@@ -29,8 +29,8 @@ cat > "$PLIST" <<PL
   <!-- Hourly wake; the janitor itself decides from config.json (intervalHours,
        lowDiskGB, paused) whether to run. Wakes missed during sleep coalesce. -->
   <key>StartInterval</key><integer>3600</integer>
-  <key>ProcessType</key><string>Background</string>
-  <key>LowPriorityIO</key><true/>
+  <!-- Not ProcessType Background: under heavy load macOS gives such a job no CPU at
+       all, and heavy load is when the disk fills. -->
   <key>Nice</key><integer>10</integer>
   <!-- Each action is already in ~/Library/Logs/mac-janitor.log; this catches crashes. -->
   <key>StandardOutPath</key><string>/dev/null</string>
