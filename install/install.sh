@@ -13,8 +13,9 @@ DOMAIN="gui/$(id -u)"
 pkill -x MacJanitor || true
 "$HERE/build-app.sh"
 
-# launchd runs the CLI inside the bundle where build-app.sh writes it, so a
-# rebuild is picked up without reinstalling.
+# launchd runs the CLI inside the bundle where build-app.sh writes it. It pins the
+# code identity it registered: after an ad hoc rebuild it kills the job
+# (OS_REASON_CODESIGNING) until this script registers it again.
 JANITOR="$ROOT/MacJanitor.app/Contents/MacOS/janitor"
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 cat > "$PLIST" <<PL

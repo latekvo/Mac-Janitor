@@ -207,8 +207,8 @@ final class SweepsTests: XCTestCase {
     func testWalksLeaveAskingFoldersAloneWithoutFullDiskAccess() {
         let home = Paths.home.path
         XCTAssertEqual(Set(Privacy.unwalked(fullDiskAccess: false)),
-                       Set(["Music", "Pictures", "Desktop", "Documents", "Downloads"].map { home + "/" + $0 }))
-        XCTAssertEqual(Set(Privacy.unwalked(fullDiskAccess: true)), Set(["Music", "Pictures"].map { home + "/" + $0 }))
+                       Set(["Music", "Pictures", "Movies/TV", "Desktop", "Documents", "Downloads"].map { home + "/" + $0 }))
+        XCTAssertEqual(Set(Privacy.unwalked(fullDiskAccess: true)), Set(["Music", "Pictures", "Movies/TV"].map { home + "/" + $0 }))
     }
 
     func testOnlyPlansTheCategoriesItNames() throws {

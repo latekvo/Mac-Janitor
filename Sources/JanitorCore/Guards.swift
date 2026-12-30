@@ -80,8 +80,8 @@ public struct Guards {
 
 /// Home folders no walk enters. macOS asks the user before a process reads Desktop,
 /// Documents or Downloads, unless it has Full Disk Access; a background job must not
-/// ask, so without it they are skipped. Music and Pictures hold media libraries,
-/// never checkouts, and reading them asks for media access.
+/// ask, so without it they are skipped. Music, Pictures and Movies/TV hold media
+/// libraries, never checkouts, and reading them asks for media access.
 public enum Privacy {
     /// Readable only with Full Disk Access, and checking asks nothing.
     static let probe = Paths.home.appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db").path
@@ -95,6 +95,6 @@ public enum Privacy {
     public static let askingFolders = ["Desktop", "Documents", "Downloads"].map { Paths.home.path + "/" + $0 }
 
     public static func unwalked(fullDiskAccess: Bool = hasFullDiskAccess) -> [String] {
-        ["Music", "Pictures"].map { Paths.home.path + "/" + $0 } + (fullDiskAccess ? [] : askingFolders)
+        ["Music", "Pictures", "Movies/TV"].map { Paths.home.path + "/" + $0 } + (fullDiskAccess ? [] : askingFolders)
     }
 }

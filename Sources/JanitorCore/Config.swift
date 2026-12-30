@@ -22,7 +22,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var mergedIdleDays = 1.0
     public var dockerImageUnusedDays = 7.0
     public var avdUnusedDays = 7.0
-    public var scratchpadIdleDays = 14.0
+    public var scratchpadIdleDays = 3.0
     /// Build output goes once neither it nor its project changed for this long.
     public var buildIdleDays = 14.0
     /// The same in a worktree: they pile up, each with build output of its own.
