@@ -48,6 +48,10 @@ struct SettingsView: View {
                            value: store.binding(\.scratchpadIdleDays))
                 StepperRow(symbol: JanitorCore.Category.build.symbol, label: "Project idle",
                            value: store.binding(\.buildIdleDays))
+                StepperRow(symbol: JanitorCore.Category.build.symbol, label: "Build in a worktree",
+                           value: store.binding(\.worktreeBuildIdleDays))
+                StepperRow(symbol: JanitorCore.Category.vm.symbol, label: "Virtual machine unused",
+                           value: store.binding(\.vmUnusedDays))
                 StepperRow(symbol: JanitorCore.Category.cache.symbol, label: "Cache unused",
                            value: store.binding(\.cacheIdleDays))
                 StepperRow(symbol: JanitorCore.Category.trash.symbol, label: "In the Trash",

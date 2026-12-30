@@ -8,6 +8,9 @@ public enum Category: String, Codable, CaseIterable, Sendable {
     case scratchpad
     case build
     case cache
+    /// Old entries of a folder that itself stays; the target is the folder.
+    case stale
+    case vm
     case trash
     /// Never removed by a run without `only`: the user picks them in the applet.
     case largeFile = "large-file"

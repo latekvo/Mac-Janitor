@@ -22,9 +22,23 @@ public struct Config: Codable, Equatable, Sendable {
     public var mergedIdleDays = 1.0
     public var dockerImageUnusedDays = 7.0
     public var avdUnusedDays = 7.0
-    public var scratchpadIdleDays = 14.0
+    public var scratchpadIdleDays = 3.0
     /// Build output goes once neither it nor its project changed for this long.
     public var buildIdleDays = 14.0
+    /// The same in a worktree: they pile up, each with build output of its own.
+    public var worktreeBuildIdleDays = 3.0
+    /// rustc's incremental caches, also in projects being worked on.
+    public var incrementalIdleDays = 2.0
+    /// A Tart machine or image nobody ran.
+    public var vmUnusedDays = 7.0
+    /// Caches their tools let grow, by folder, each held under this many GB. A key may
+    /// start with `~` and end in `/*` for every folder in there.
+    public var cacheCapsGB: [String: Double] = [
+        "~/.cache/uv/archive-v0": 10, "~/.gradle/caches/build-cache-1": 5, "~/.cargo/git/checkouts/*": 2,
+    ]
+    /// Folders of generated files, such as test recordings: an entry goes once nothing in
+    /// it changed for this many days. Keys as in `cacheCapsGB`.
+    public var expiringFolders: [String: Double] = [:]
     /// A cache entry goes once nothing in it was written or read for this long.
     public var cacheIdleDays = 30.0
     public var trashIdleDays = 7.0
@@ -34,6 +48,8 @@ public struct Config: Codable, Equatable, Sendable {
     public var scratchpadRoot = "/private/tmp/claude-\(getuid())"
     public var avdHome = Paths.home.appendingPathComponent(".android/avd").path
     public var androidSDK = Paths.home.appendingPathComponent("Library/Android/sdk").path
+    public var colimaHome = Paths.home.appendingPathComponent(".colima").path
+    public var tartHome = Paths.home.appendingPathComponent(".tart").path
     public var trashDir = Paths.home.appendingPathComponent(".Trash").path
     /// Each entry directly inside one of these is a cache entry.
     public var cacheRoots = CacheJanitor.defaultRoots

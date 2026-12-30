@@ -207,8 +207,8 @@ final class SweepsTests: XCTestCase {
     func testWalksLeaveAskingFoldersAloneWithoutFullDiskAccess() {
         let home = Paths.home.path
         XCTAssertEqual(Set(Privacy.unwalked(fullDiskAccess: false)),
-                       Set(["Music", "Pictures", "Desktop", "Documents", "Downloads"].map { home + "/" + $0 }))
-        XCTAssertEqual(Set(Privacy.unwalked(fullDiskAccess: true)), Set(["Music", "Pictures"].map { home + "/" + $0 }))
+                       Set(["Music", "Pictures", "Movies/TV", "Desktop", "Documents", "Downloads"].map { home + "/" + $0 }))
+        XCTAssertEqual(Set(Privacy.unwalked(fullDiskAccess: true)), Set(["Music", "Pictures", "Movies/TV"].map { home + "/" + $0 }))
     }
 
     func testOnlyPlansTheCategoriesItNames() throws {
@@ -217,6 +217,9 @@ final class SweepsTests: XCTestCase {
         cfg.scratchpadRoot = root + "/scratch"
         cfg.trashDir = root + "/Trash"
         cfg.cacheRoots = []
+        cfg.cacheCapsGB = [:]
+        cfg.colimaHome = root + "/colima"
+        cfg.tartHome = root + "/tart"
         cfg.androidSDK = root + "/sdk"
         cfg.avdHome = root + "/avd"
         cfg.disabled = [.dockerImage]
