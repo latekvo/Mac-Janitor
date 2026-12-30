@@ -29,8 +29,9 @@ cat > "$PLIST" <<PL
   <!-- Hourly wake; the janitor itself decides from config.json (intervalHours,
        lowDiskGB, paused) whether to run. Wakes missed during sleep coalesce. -->
   <key>StartInterval</key><integer>3600</integer>
-  <!-- No ProcessType Background and no Nice: with every core busy macOS starves such a
-       job, and a busy Mac is when the disk fills. -->
+  <!-- launchd throttles every other type. With all cores busy, which is when the disk
+       fills, such a job gets about 1% of one and never finishes. -->
+  <key>ProcessType</key><string>Interactive</string>
   <!-- Each action is already in ~/Library/Logs/mac-janitor.log; this catches crashes. -->
   <key>StandardOutPath</key><string>/dev/null</string>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/mac-janitor.err.log</string>
